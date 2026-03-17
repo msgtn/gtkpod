@@ -96,8 +96,28 @@ sudo apt-get install -y hfsprogs
 
 ### Patched libgpod
 
-The system libgpod 0.8.3 has bugs that prevent writing to the Nano 5G. A patched
-copy lives at `/tmp/claude-1000/libgpod-0.8.3/`. Rebuild with:
+The system libgpod 0.8.3 has bugs that prevent writing to the Nano 5G. The
+patch `libgpod-nano5g.patch` (checked in to this repo) fixes them.
+
+To apply the patch to a fresh libgpod source and build:
+
+```bash
+# Get the source
+apt-get source libgpod
+cd libgpod-0.8.3
+
+# Apply the Nano 5G patch
+patch -p1 < /path/to/gtkpod/libgpod-nano5g.patch
+
+# Build (only the src/ directory is needed)
+./configure
+make -j$(nproc) -C src
+```
+
+The patched library will be at `src/.libs/libgpod.so.4.3.2`. gtkpod loads it
+via `LD_PRELOAD` (see `just open`) so you don't need to install it system-wide.
+
+To rebuild after further edits:
 
 ```bash
 cd /tmp/claude-1000/libgpod-0.8.3 && make -j$(nproc) -C src
