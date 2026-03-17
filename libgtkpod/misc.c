@@ -443,7 +443,7 @@ void compare_string_fuzzy_generate_keys(void) {
 
         csfk = g_malloc(sizeof(struct csfk));
         tempStr = g_utf8_casefold(str, -1);
-        csfk->length = g_utf8_strlen(tempStr, -1);
+        csfk->length = strlen(tempStr);
         csfk->key = g_utf8_collate_key(tempStr, -1);
         g_free(tempStr);
 
@@ -476,7 +476,7 @@ fuzzy_skip_prefix(const gchar *name) {
         g_return_val_if_fail (csfk, 0);
 
         tempStr = g_utf8_collate_key(cleanStr, csfk->length);
-        if (strcmp(tempStr, csfk->key) == 0) {
+        if (tempStr && strcmp(tempStr, csfk->key) == 0) {
             /* Found article, bump pointers ahead appropriate distance
              */
             result += csfk->length;

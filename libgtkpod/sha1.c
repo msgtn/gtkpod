@@ -171,7 +171,7 @@ sha1_hash_on_file(FILE * fp)
 
 	   /* put it in a format we like */
 	   for (x = 0; x < 20; x++)
-	       last += snprintf(&result[last], 4, "%02x", hash[x]);
+	       last += snprintf(&result[last], 41 - last, "%02x", hash[x]);
 
 	   /* free the hash value sha1_hash gave us */
 	   g_free(hash);

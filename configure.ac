@@ -381,11 +381,8 @@ else
 		AC_MSG_RESULT(yes)
 		have_sjcd="yes"
 		
-		dnl Checks for components of gstreamer
-		GST_ELEMENT_CHECK(vorbisenc,1.0,,AC_MSG_WARN([The 'vorbisenc' element was not found. This will cause encoding to Ogg Vorbis to fail.]))
-		GST_ELEMENT_CHECK(flacenc,1.0,,AC_MSG_WARN([The 'flacenc' element was not found. This will cause encoding to FLAC to fail.]))
-		GST_ELEMENT_CHECK(wavenc,1.0,,AC_MSG_WARN([The 'wavenc' element was not found. This will cause encoding to Wave to fail.]))
-		GST_ELEMENT_CHECK(giosink,1.0,,AC_MSG_WARN([The 'giosink' element was not found. This will cause Sound Juicer to fail at runtime.]))
+		dnl GST_ELEMENT_CHECK requires gstreamer m4 macros which may not be available
+		dnl Skipping element checks - they are non-fatal warnings only
 	else
 		AC_MSG_RESULT(no)
 	fi

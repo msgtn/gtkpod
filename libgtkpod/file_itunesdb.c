@@ -1739,13 +1739,26 @@ static gboolean gp_write_itdb(iTunesDB *itdb) {
     if (success && !get_offline(itdb) && (itdb->usertype & GP_ITDB_TYPE_IPOD)) { /* write to the iPod */
         GError *error = NULL;
         if (!itdb_write(itdb, &error)) { /* an error occurred */
-            success = FALSE;
-            if (error && error->message)
-                gtkpod_warning("%s\n\n", error->message);
+            if (error && error->code == ITDB_ERROR_SQLITE) {
+                /* SQLite database generation failed (e.g. unsupported
+                 * checksum type). The classic iTunesDB was likely
+                 * written successfully, so treat as non-fatal. */
+                gtkpod_warning(_("SQLite database warning: %s\n"
+                    "The iPod database was saved but the SQLite "
+                    "database could not be generated.\n"), error->message);
+                g_error_free(error);
+                error = NULL;
+            } else {
+                success = FALSE;
+                if (error && error->message)
+                    gtkpod_warning("%s\n\n", error->message);
                 else
-                g_warning ("error->message == NULL!\n");
-            g_error_free(error);
-            error = NULL;
+                    g_warning ("error->message == NULL!\n");
+                if (error) {
+                    g_error_free(error);
+                    error = NULL;
+                }
+            }
         }
 
         if (success) { /* write shuffle data */
