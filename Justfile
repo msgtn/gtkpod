@@ -1,17 +1,40 @@
-ipod_mount := "/media/ms/iPod"
+ipod_mount := "/media/ms/8778594d-6b54-3e15-b3b9-55a794e8885e"
 ipod_dev := "/dev/sda2"
 firewire_guid := "000A27001EAE26B8"
 model_num := "xC060"
 serial_number := "YM0060SAE26B8"
 sysinfo_extended := '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>BuildVersion</key>\n\t<string>34A20020</string>\n\t<key>ConnectedBus</key>\n\t<string>USB</string>\n\t<key>DBVersion</key>\n\t<integer>3</integer>\n\t<key>FamilyID</key>\n\t<integer>16</integer>\n\t<key>FireWireGUID</key>\n\t<string>000A27001EAE26B8</string>\n\t<key>FireWireVersion</key>\n\t<integer>0</integer>\n\t<key>KeyTypeSupportVersion</key>\n\t<integer>1</integer>\n\t<key>MinITunesVersion</key>\n\t<string>9.0</string>\n\t<key>RBRequestVersion</key>\n\t<integer>3</integer>\n\t<key>SQLiteDB</key>\n\t<true/>\n\t<key>SerialNumber</key>\n\t<string>YM0060SAE26B8</string>\n\t<key>VisibleBuildID</key>\n\t<string>1.0.2</string>\n</dict>\n</plist>'
 
+libgpod_url := "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/libgpod/0.8.3-19.1ubuntu4/libgpod_0.8.3.orig.tar.bz2"
+libgpod_dir := "/tmp/claude-1000/libgpod-0.8.3"
+libgpod_so := libgpod_dir / "src/.libs/libgpod.so.4.3.2"
+
+# Download, patch, and build libgpod with Nano 5G support
+build-libgpod:
+  mkdir -p /tmp/claude-1000
+  cd /tmp/claude-1000 && curl -fL "{{ libgpod_url }}" | tar xj
+  cd {{ libgpod_dir }} && patch -p1 < /home/ms/Developer/gtkpod/libgpod-nano5g.patch
+  cd {{ libgpod_dir }} && CFLAGS="-g -O2 -fcommon" LIBGPOD_CFLAGS="$(pkg-config --cflags glib-2.0 gobject-2.0 sqlite3 libplist-2.0 gmodule-2.0)" LIBGPOD_LIBS="$(pkg-config --libs glib-2.0 gobject-2.0 sqlite3 libplist-2.0 gmodule-2.0)" ./configure --disable-udev --without-hal && make -C src -j$(nproc)
+  @echo "Patched libgpod built at {{ libgpod_so }}"
+
+# Reconfigure and rebuild from clean
+build:
+  CFLAGS="-g -O2 -fcommon" ./configure --enable-deprecations --without-flac
+  make clean
+  make -j$(nproc)
+  glib-compile-schemas --targetdir=/tmp/claude-1000/ src/
+
+# Clear cached session (fixes blank window after rebuild)
+clear-session:
+  rm -rf ~/.gtkpod/session
+  @echo "Session cache cleared."
+
 open:
   GSETTINGS_SCHEMA_DIR=/tmp/claude-1000/ LD_PRELOAD=/tmp/claude-1000/libgpod-0.8.3/src/.libs/libgpod.so.4.3.2 ./src/gtkpod
 
 mount:
   # Unmount all existing mounts of the iPod device
-  sudo umount {{ ipod_dev }} 2>/dev/null || true
-  sudo umount {{ ipod_dev }} 2>/dev/null || true
+  while sudo umount {{ ipod_dev }} 2>/dev/null; do true; done
   sudo fsck.hfsplus -f {{ ipod_dev }}
   sudo mkdir -p {{ ipod_mount }}
   sudo mount -t hfsplus -o rw,force,uid=$(id -u),gid=$(id -g) {{ ipod_dev }} {{ ipod_mount }}
@@ -34,26 +57,36 @@ setup: remount-rw init-sysinfo
 
 # Backup iPod databases to /tmp/claude-1000/ipod-backup/
 backup:
-  mkdir -p /tmp/claude-1000/ipod-backup/iTunes /tmp/claude-1000/ipod-backup/itlp /tmp/claude-1000/ipod-backup/Device
-  cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB" /tmp/claude-1000/ipod-backup/iTunes/ 2>/dev/null || true
-  cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunesSD" /tmp/claude-1000/ipod-backup/iTunes/ 2>/dev/null || true
-  cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunesDB" /tmp/claude-1000/ipod-backup/iTunes/ 2>/dev/null || true
-  cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunes Library.itlp/"* /tmp/claude-1000/ipod-backup/itlp/ 2>/dev/null || true
-  cp "{{ ipod_mount }}/iPod_Control/Device/SysInfo" /tmp/claude-1000/ipod-backup/Device/ 2>/dev/null || true
-  cp "{{ ipod_mount }}/iPod_Control/Device/SysInfoExtended" /tmp/claude-1000/ipod-backup/Device/ 2>/dev/null || true
-  cp "{{ ipod_mount }}/iPod_Control/Device/HashInfo" /tmp/claude-1000/ipod-backup/Device/ 2>/dev/null || true
-  @echo "Backed up to /tmp/claude-1000/ipod-backup/"
+  mkdir -p ./backup/ipod-backup/iTunes /tmp/claude-1000/ipod-backup/itlp /tmp/claude-1000/ipod-backup/Device
+  cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB" ./backup/ipod-backup/iTunes/ 2>/dev/null || true
+  cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunesSD" ./backup/ipod-backup/iTunes/ 2>/dev/null || true
+  cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunesDB" ./backup/ipod-backup/iTunes/ 2>/dev/null || true
+  cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunes Library.itlp/"* ./backup/ipod-backup/itlp/ 2>/dev/null || true
+  cp "{{ ipod_mount }}/iPod_Control/Device/SysInfo" ./backup/ipod-backup/Device/ 2>/dev/null || true
+  cp "{{ ipod_mount }}/iPod_Control/Device/SysInfoExtended" ./backup/ipod-backup/Device/ 2>/dev/null || true
+  cp "{{ ipod_mount }}/iPod_Control/Device/HashInfo" ./backup/ipod-backup/Device/ 2>/dev/null || true
+  @echo "Backed up to ./backup/ipod-backup/"
 
 # Restore the fresh iTunes-generated databases (1 song) to test if iPod works
 restore-fresh:
-  cp /tmp/claude-1000/ipod-fresh/iTunes/iTunesCDB "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB"
+  cp ./backup/ipod-fresh/iTunes/iTunesCDB "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB"
   truncate -s 0 "{{ ipod_mount }}/iPod_Control/iTunes/iTunesDB" 2>/dev/null || true
-  cp /tmp/claude-1000/ipod-fresh/itlp/* "{{ ipod_mount }}/iPod_Control/iTunes/iTunes Library.itlp/"
+  cp ./backup/ipod-fresh/itlp/* "{{ ipod_mount }}/iPod_Control/iTunes/iTunes Library.itlp/"
   rm -f "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB.ext"
   rm -f "{{ ipod_mount }}/iPod_Control/iTunes/iTunesSD"
   rm -f "{{ ipod_mount }}/iPod_Control/Device/HashInfo"
   rm -f "{{ ipod_mount }}/iPod_Control/iTunes/gtkpod.prefs"
   @echo "Restored fresh iTunes databases. Eject and check if the 1 song appears."
+
+# Wipe iPod databases so gtkpod can rebuild from orphaned files via "Check iPod's files"
+rebuild-db:
+  rm -f "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB"
+  rm -f "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB.ext"
+  rm -f "{{ ipod_mount }}/iPod_Control/iTunes/iTunesDB"
+  rm -f "{{ ipod_mount }}/iPod_Control/iTunes/iTunesSD"
+  rm -f "{{ ipod_mount }}/iPod_Control/iTunes/iTunes Library.itlp/"*
+  @echo "Databases wiped. HashInfo and SysInfo preserved."
+  @echo "Open gtkpod, load iPod, then use File > Check iPod's files to recover orphaned tracks."
 
 # Safely eject iPod
 eject:

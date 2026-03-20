@@ -1,17 +1,6 @@
---- libgpod-orig/src/itdb_device.c	2013-07-09 11:34:27.000000000 -0400
-+++ libgpod-0.8.3/src/itdb_device.c	2026-03-16 22:09:58.840102751 -0400
-@@ -1982,8 +1982,8 @@
-     return ITDB_CHECKSUM_NONE;
- }
- 
--G_GNUC_INTERNAL gboolean itdb_device_write_checksum (Itdb_Device *device, 
--						     unsigned char *itdb_data, 
-+G_GNUC_INTERNAL gboolean itdb_device_write_checksum (Itdb_Device *device,
-+						     unsigned char *itdb_data,
- 						     gsize itdb_len,
- 						     GError **error)
- {
-@@ -1991,7 +1991,21 @@
+--- libgpod-baseline-src/itdb_device.c	2026-03-19 22:32:33.659520929 -0400
++++ libgpod-0.8.3/src/itdb_device.c	2026-03-19 22:34:14.982515535 -0400
+@@ -1991,7 +1991,20 @@
  	case ITDB_CHECKSUM_NONE:
  	    return TRUE;
  	case ITDB_CHECKSUM_HASH58:
@@ -24,7 +13,6 @@
 +	    if (itdb_device_supports_sqlite_db (device)) {
 +		GError *hash72_error = NULL;
 +		if (!itdb_hash72_write_hash (device, itdb_data, itdb_len, &hash72_error)) {
-+		    /* HASH72 failure is non-fatal: the hash58 was already written */
 +		    fprintf(stderr, "WARNING: could not write hash72: %s\n",
 +			    hash72_error ? hash72_error->message : "unknown error");
 +		    if (hash72_error) g_error_free(hash72_error);
@@ -34,17 +22,8 @@
  	case ITDB_CHECKSUM_HASH72:
  	    return itdb_hash72_write_hash (device, itdb_data, itdb_len, error);
          case ITDB_CHECKSUM_HASHAB:
-@@ -1999,7 +2013,7 @@
- 	case ITDB_CHECKSUM_UNKNOWN:
-             g_set_error (error, 0, -1, "Unsupported checksum type");
- 	    return FALSE;
--    }	
-+    }
-     g_assert_not_reached ();
- }
- 
---- libgpod-orig/src/itdb_hash58.c	2011-07-24 07:03:29.000000000 -0400
-+++ libgpod-0.8.3/src/itdb_hash58.c	2026-03-10 23:09:43.531521778 -0400
+--- libgpod-baseline-src/itdb_hash58.c	2026-03-19 22:32:33.658146978 -0400
++++ libgpod-0.8.3/src/itdb_hash58.c	2026-03-19 22:35:39.913169123 -0400
 @@ -283,3 +283,33 @@
      return TRUE;
  }
@@ -79,16 +58,9 @@
 +    return TRUE;
 +}
 +
---- libgpod-orig/src/itdb_hash72.c	2011-10-31 05:41:19.000000000 -0400
-+++ libgpod-0.8.3/src/itdb_hash72.c	2026-03-16 22:10:35.613972898 -0400
-@@ -180,12 +180,13 @@
-     return info;
- }
- 
--static void itdb_hash72_compute_itunesdb_sha1 (unsigned char *itdb_data, 
-+static void itdb_hash72_compute_itunesdb_sha1 (unsigned char *itdb_data,
- 					       gsize itdb_len,
- 					       unsigned char sha1[20])
+--- libgpod-baseline-src/itdb_hash72.c	2026-03-19 22:32:33.659400280 -0400
++++ libgpod-0.8.3/src/itdb_hash72.c	2026-03-19 22:35:21.686463764 -0400
+@@ -186,6 +186,7 @@
  {
      guchar backup18[8];
      guchar backup32[20];
@@ -112,7 +84,7 @@
  }
  
  gboolean itdb_hash72_extract_hash_info (const Itdb_Device *device, 
-@@ -227,12 +230,17 @@
+@@ -227,7 +230,8 @@
      int iv_extracted;
      struct Hash78Info *hash_info;
  
@@ -121,34 +93,14 @@
 +	 && (itdb_device_get_checksum_type (device) != ITDB_CHECKSUM_HASH58))
  		    || (!itdb_device_supports_sqlite_db (device))) {
  	    /* No need to generate a HashInfo file */
-+	    fprintf(stderr, "DEBUG hash_extract: skipping - checksum_type=%d, supports_sqlite=%d\n",
-+		    itdb_device_get_checksum_type(device),
-+		    itdb_device_supports_sqlite_db(device));
  	    return FALSE;
-     }
-     if (itdb_len < 0x6c) {
-+	fprintf(stderr, "DEBUG hash_extract: data too small (%lu < 0x6c)\n", (unsigned long)itdb_len);
- 	return FALSE;
-     }
- 
-@@ -242,6 +250,7 @@
- 	/* We already have what we need to generate signatures for this device,
- 	 * no need to go on
- 	 */
-+	fprintf(stderr, "DEBUG hash_extract: HashInfo already exists\n");
- 	return TRUE;
-     }
- 
-@@ -253,7 +262,21 @@
+@@ -253,7 +257,18 @@
  
      iv_extracted = hash_extract (hash72, sha1, iv, random_bytes);
      if (iv_extracted != 0) {
 -	return FALSE;
 +	/* hash72 field is empty (e.g. HASH58 device like Nano 5G).
-+	 * Generate random IV and random_bytes instead — the iPod
-+	 * firmware only checks that the signature decrypts to the
-+	 * correct SHA1, it doesn't care which IV was used.
-+	 */
++	 * Generate random IV and random_bytes instead. */
 +	GRand *rng = g_rand_new ();
 +	guint32 *p;
 +	int i;
@@ -162,47 +114,36 @@
      }
  
      return write_hash_info (device, iv, random_bytes);
-@@ -280,8 +303,8 @@
-     return TRUE;
- }
- 
--gboolean itdb_hash72_write_hash (const Itdb_Device *device, 
--				 unsigned char *itdb_data, 
-+gboolean itdb_hash72_write_hash (const Itdb_Device *device,
-+				 unsigned char *itdb_data,
- 				 gsize itdb_len,
- 				 GError **error)
- {
-@@ -294,7 +317,12 @@
+@@ -294,7 +309,11 @@
      }
  
      header = (MhbdHeader *)itdb_data;
 -    header->hashing_scheme = GUINT16_FROM_LE (ITDB_CHECKSUM_HASH72);
-+    /* Only set hashing_scheme if it hasn't been set already (e.g. by
-+     * itdb_hash58_write_hash). Devices like the Nano 5G need both
-+     * hash58 and hash72, with hashing_scheme=1 (HASH58). */
++    /* Only set hashing_scheme if not already set (e.g. by hash58_write_hash).
++     * Nano 5G needs both hashes with hashing_scheme=1 (HASH58). */
 +    if (GUINT16_FROM_LE (header->hashing_scheme) == 0) {
 +	header->hashing_scheme = GUINT16_FROM_LE (ITDB_CHECKSUM_HASH72);
 +    }
      itdb_hash72_compute_itunesdb_sha1 (itdb_data, itdb_len, sha1);
      return itdb_hash72_compute_hash_for_sha1 (device, sha1, header->hash72, error);
  }
---- libgpod-orig/src/itdb_itunesdb.c	2013-07-09 11:34:38.000000000 -0400
-+++ libgpod-0.8.3/src/itdb_itunesdb.c	2026-03-16 22:50:38.523877622 -0400
-@@ -3865,7 +3865,11 @@
+--- libgpod-baseline-src/itdb_itunesdb.c	2026-03-19 22:32:33.657546235 -0400
++++ libgpod-0.8.3/src/itdb_itunesdb.c	2026-03-19 22:37:35.705241156 -0400
+@@ -3802,7 +3802,12 @@
      Be aware that newer ipods won't work if the library version number is too 
      old
    */
 -  fexp->itdb->version = 0x30;
 +  /* Preserve the version read from the iPod if it's newer than our
-+   * default. Newer iPods reject databases with too-old versions. */
-+  if (fexp->itdb->version < 0x30) {
-+      fexp->itdb->version = 0x30;
++   * default. Newer iPods reject databases with too-old versions.
++   * Nano 5G initialized with iTunes 12 requires at least 0x75. */
++  if (fexp->itdb->version < 0x75) {
++      fexp->itdb->version = 0x75;
 +  }
    put32lint (cts, fexp->itdb->version);
    put32lint (cts, children);
    put64lint (cts, fexp->itdb->id);
-@@ -3975,7 +3979,7 @@
+@@ -3912,7 +3917,7 @@
    g_return_if_fail (track);
  
    put_header (cts, "mhit");
@@ -211,7 +152,7 @@
    put32lint (cts, -1);   /* size of whole mhit -- fill in later */
    put32lint (cts, -1);   /* nr of mhods in this mhit -- later   */
    /* +0x10 */
-@@ -4108,7 +4112,7 @@
+@@ -4045,7 +4050,7 @@
    put32_n0 (cts, 4);
    /* +0x1F4 */
    put32lint (cts, track->priv->composer_id); /* FIXME: this is another ID for something, composer?! */
@@ -220,7 +161,7 @@
  }
  
  
-@@ -5497,7 +5501,7 @@
+@@ -5434,7 +5439,7 @@
  #endif
  
      put_header (cts, "mhyp");      /* header                    */
@@ -229,7 +170,7 @@
      put32lint (cts, -1);           /* size -> later             */
      mhodnum = 2;
      if (pl->is_spl)
-@@ -5537,11 +5541,11 @@
+@@ -5474,11 +5479,11 @@
          } else {
              put32lint (cts, 0); /* 0 otherwise */
          }
@@ -243,14 +184,13 @@
      }
  
      mhod.valid = TRUE;
-@@ -6130,7 +6134,14 @@
+@@ -6067,7 +6072,13 @@
  
      if (itdb_device_supports_sqlite_db (itdb->device)) {
  	if (itdb_sqlite_generate_itdbs(fexp) != 0) {
 -	    goto err;
-+	    /* SQLite generation failed (e.g. unsupported checksum type).
-+	     * Clear the error and continue writing the classic iTunesDB
-+	     * so that the iPod can still function. */
++	    /* SQLite generation failed. Clear the error and continue
++	     * writing the classic iTunesDB. */
 +	    fprintf(stderr, "WARNING: SQLite database generation failed, continuing with classic iTunesDB\n");
 +	    if (fexp->error) {
 +		g_error_free(fexp->error);
@@ -259,8 +199,8 @@
  	}
      }
  
---- libgpod-orig/src/itdb_sqlite.c	2011-07-24 07:08:03.000000000 -0400
-+++ libgpod-0.8.3/src/itdb_sqlite.c	2026-03-16 23:50:30.241844862 -0400
+--- libgpod-baseline-src/itdb_sqlite.c	2026-03-19 22:32:33.658260744 -0400
++++ libgpod-0.8.3/src/itdb_sqlite.c	2026-03-19 22:39:55.420235869 -0400
 @@ -606,6 +606,9 @@
      sqlite3_stmt *stmt_artist = NULL;
      sqlite3_stmt *stmt_composer = NULL;
@@ -314,7 +254,7 @@
  	fprintf(stderr, "[%s] sqlite3_prepare error: %s\n", __func__, sqlite3_errmsg(db));
  	goto leave;
      }
-@@ -708,30 +711,32 @@
+@@ -708,10 +711,15 @@
  	fprintf(stderr, "[%s] sqlite3_prepare error: %s\n", __func__, sqlite3_errmsg(db));
  	goto leave;
      }
@@ -323,40 +263,42 @@
  	fprintf(stderr, "[%s] sqlite3_prepare error: %s\n", __func__, sqlite3_errmsg(db));
  	goto leave;
      }
- 
 +    if (SQLITE_OK != sqlite3_prepare_v2(db, "INSERT OR IGNORE INTO \"track_artist\" (pid,name,name_order,sort_name,has_songs) VALUES(?,?,?,?,1);", -1, &stmt_track_artist, NULL)) {
 +	fprintf(stderr, "[%s] sqlite3_prepare error: %s\n", __func__, sqlite3_errmsg(db));
 +	goto leave;
 +    }
 +    track_artist_ids = g_hash_table_new(g_str_hash, g_str_equal);
-+
+ 
      printf("[%s] - inserting into \"version_info\"\n", __func__);
      /* INSERT INTO "version_info" VALUES(1,2,40,0,0,0,2); */
-     idx = 0;
-     /* id */
-     sqlite3_bind_int(stmt_version_info, ++idx, 1);
--    /* major */
--    /* FIXME: the versioning scheme needs to be updated in libgpod using */
--    /* major+minor version, this is a workaround */
+@@ -721,7 +729,7 @@
+     /* major */
+     /* FIXME: the versioning scheme needs to be updated in libgpod using */
+     /* major+minor version, this is a workaround */
 -    sqlite3_bind_int(stmt_version_info, ++idx, (itdb->version >= 0x28) ? 2 : 1);
-+    /* major: Nano 5G (DBVersion 3) expects major=1. Newer iOS expects 2. */
 +    sqlite3_bind_int(stmt_version_info, ++idx, 1);
      /* minor */
      sqlite3_bind_int(stmt_version_info, ++idx, itdb->version);
      /* compatibility */
--    /* This has an unknown meaning. use 0. */
+@@ -731,7 +739,7 @@
+     /* This has an unknown meaning. use 0. */
      sqlite3_bind_int(stmt_version_info, ++idx, 0);
-     /* update_level */
--    /* This has an unknown meaning. use 0. */
+     /* device_update_level, default is 0 */
 -    sqlite3_bind_int(stmt_version_info, ++idx, 0);
--    /* device_update_level, default is 0 */
-     sqlite3_bind_int(stmt_version_info, ++idx, 0);
-+    /* device_update_level: Nano 5G uses 1100 */
 +    sqlite3_bind_int(stmt_version_info, ++idx, 1100);
      /* platform, 1 = MacOS, 2 = Windows */
      sqlite3_bind_int(stmt_version_info, ++idx, itdb->priv->platform);
  
-@@ -1066,6 +1071,28 @@
+@@ -848,7 +856,7 @@
+ 	sqlite3_bind_int(stmt_container, ++idx, 0);
+ 	/* is_hidden */
+ 	/* 1 for dev and podcasts, 0 elsewhere */
+-	if (pl->podcastflag || pl->type == 1) {
++	if (pl->podcastflag) {
+ 	    sqlite3_bind_int(stmt_container, ++idx, 1);
+ 	} else {
+ 	    sqlite3_bind_int(stmt_container, ++idx, 0);
+@@ -1066,6 +1074,27 @@
  	/* TODO libgpod doesn't know about it */
  	sqlite3_bind_null(stmt_item, ++idx);
  
@@ -370,7 +312,6 @@
 +	    } else {
 +		ta_pid = track_artist_pid_counter++;
 +		g_hash_table_insert(track_artist_ids, (gpointer)ta_name, GINT_TO_POINTER((gint)ta_pid));
-+		/* insert into track_artist */
 +		sqlite3_reset(stmt_track_artist);
 +		int ta_idx = 0;
 +		sqlite3_bind_int64(stmt_track_artist, ++ta_idx, ta_pid);
@@ -385,7 +326,7 @@
  	res = sqlite3_step(stmt_item);
  	if (res != SQLITE_DONE) {
  	    fprintf(stderr, "[%s] 6 sqlite3_step returned %d\n", __func__, res);
-@@ -1365,6 +1392,12 @@
+@@ -1365,6 +1394,12 @@
      if (stmt_video_info) {
  	sqlite3_finalize(stmt_video_info);
      }
@@ -398,8 +339,8 @@
      if (genre_map) {
  	g_hash_table_destroy(genre_map);
      }
---- libgpod-orig/src/itdb_sqlite_queries.h	2011-04-15 04:37:34.000000000 -0400
-+++ libgpod-0.8.3/src/itdb_sqlite_queries.h	2026-03-16 23:38:20.538474576 -0400
+--- libgpod-baseline-src/itdb_sqlite_queries.h	2026-03-19 22:32:33.660225760 -0400
++++ libgpod-0.8.3/src/itdb_sqlite_queries.h	2026-03-19 22:41:09.200227776 -0400
 @@ -19,10 +19,10 @@
  #ifndef __LIBITDBPREP_H
  #define __LIBITDBPREP_H
@@ -474,8 +415,8 @@
  	"CREATE TRIGGER insert_item AFTER INSERT ON item BEGIN " \
  	"UPDATE item SET is_song=((new.media_kind&1)!=0), is_audio_book=((new.media_kind&8)!=0), is_music_video=((new.media_kind&32)!=0), is_movie=((new.media_kind&2)!=0), is_tv_show=((new.media_kind&64)!=0), is_ringtone=((new.media_kind&16384)!=0), is_podcast=((new.media_kind&4)!=0), is_rental=((new.media_kind&32768)!=0) WHERE pid = new.pid;" \
  	"END;" \
---- libgpod-orig/src/itdb_private.h	2011-07-24 07:08:03.000000000 -0400
-+++ libgpod-0.8.3/src/itdb_private.h	2026-03-10 23:09:49.466337611 -0400
+--- libgpod-baseline-src/itdb_private.h	2026-03-19 22:32:33.659611658 -0400
++++ libgpod-0.8.3/src/itdb_private.h	2026-03-19 22:35:52.340966654 -0400
 @@ -249,6 +249,10 @@
  							    const guchar sha1[20],
  							    guchar signature[57],
