@@ -41,6 +41,11 @@
 /* Parent class. Part of standard class definition */
 static gpointer parent_class;
 
+static void set_default_preferences() {
+    if (! prefs_get_int_value("convert_m4a", NULL))
+        prefs_set_int("convert_m4a", 1);
+}
+
 static gboolean activate_plugin(AnjutaPlugin *plugin) {
     M4AFileTypePlugin *m4a_filetype_plugin;
 
@@ -48,6 +53,8 @@ static gboolean activate_plugin(AnjutaPlugin *plugin) {
     g_return_val_if_fail(FILE_IS_TYPE(m4a_filetype_plugin), TRUE);
 
     gtkpod_register_filetype(FILE_TYPE(m4a_filetype_plugin));
+
+    set_default_preferences();
 
     return TRUE; /* FALSE if activation failed */
 }

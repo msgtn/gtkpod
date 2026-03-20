@@ -34,7 +34,7 @@
  	case ITDB_CHECKSUM_HASH72:
  	    return itdb_hash72_write_hash (device, itdb_data, itdb_len, error);
          case ITDB_CHECKSUM_HASHAB:
-@@ -1999,7 +2013,7 @@
+@@ -2013,7 +2013,7 @@
  	case ITDB_CHECKSUM_UNKNOWN:
              g_set_error (error, 0, -1, "Unsupported checksum type");
  	    return FALSE;
@@ -195,9 +195,10 @@
    */
 -  fexp->itdb->version = 0x30;
 +  /* Preserve the version read from the iPod if it's newer than our
-+   * default. Newer iPods reject databases with too-old versions. */
-+  if (fexp->itdb->version < 0x30) {
-+      fexp->itdb->version = 0x30;
++   * default. Newer iPods reject databases with too-old versions.
++   * Nano 5G initialized with iTunes 12 requires at least 0x75. */
++  if (fexp->itdb->version < 0x75) {
++      fexp->itdb->version = 0x75;
 +  }
    put32lint (cts, fexp->itdb->version);
    put32lint (cts, children);
@@ -260,7 +261,17 @@
      }
  
 --- libgpod-orig/src/itdb_sqlite.c	2011-07-24 07:08:03.000000000 -0400
-+++ libgpod-0.8.3/src/itdb_sqlite.c	2026-03-16 23:50:30.241844862 -0400
++++ libgpod-0.8.3/src/itdb_sqlite.c	2026-03-19 21:00:00.000000000 -0400
+@@ -854,7 +854,7 @@
+ 	/* is_hidden */
+-	/* 1 for dev and podcasts, 0 elsewhere */
+-	if (pl->podcastflag || pl->type == 1) {
++	/* 1 for podcasts only, 0 for master and normal playlists */
++	if (pl->podcastflag) {
+ 	    sqlite3_bind_int(stmt_container, ++idx, 1);
+ 	} else {
+ 	    sqlite3_bind_int(stmt_container, ++idx, 0);
+
 @@ -606,6 +606,9 @@
      sqlite3_stmt *stmt_artist = NULL;
      sqlite3_stmt *stmt_composer = NULL;

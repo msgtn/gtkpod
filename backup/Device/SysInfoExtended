@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BuildVersion</key>
+	<string>34A20020</string>
+	<key>ConnectedBus</key>
+	<string>USB</string>
+	<key>DBVersion</key>
+	<integer>3</integer>
+	<key>FamilyID</key>
+	<integer>16</integer>
+	<key>FireWireGUID</key>
+	<string>000A27001EAE26B8</string>
+	<key>FireWireVersion</key>
+	<integer>0</integer>
+	<key>KeyTypeSupportVersion</key>
+	<integer>1</integer>
+	<key>MinITunesVersion</key>
+	<string>9.0</string>
+	<key>RBRequestVersion</key>
+	<integer>3</integer>
+	<key>SQLiteDB</key>
+	<true/>
+	<key>SerialNumber</key>
+	<string>YM0060SAE26B8</string>
+	<key>VisibleBuildID</key>
+	<string>1.0.2</string>
+</dict>
+</plist>

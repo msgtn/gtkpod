@@ -14,7 +14,7 @@ for details.
 |                                  |
 *----------------------------------*
 
-
+  - Building from source (iPod Nano 5G)
   - Using gtkpod
   - Features
      - Tracks
@@ -38,10 +38,103 @@ for details.
      - Restoring your iPod after file system error
      - Playcounts & Rating
      - About filenames
+  - Troubleshooting
   - Icons for window managers
   - Connecting iPod to a Linux box:
   - Sick of loading the sbp2 modules by hand? (an example of how to
     use startup/shutdown scripts)
+
+*--------------------------------------------------*
+|                                                  |
+|  Building from source (iPod Nano 5G)             |
+|                                                  |
+*--------------------------------------------------*
+
+This fork adds support for the iPod Nano 5G (and similar HASH58/SQLite
+devices) via a patched libgpod, plus filetype plugins for OGG and M4A.
+
+All build steps are automated via `just` (https://github.com/casey/just).
+Run `just --list` to see available commands.
+
+
+Prerequisites
+-------------
+
+Install build dependencies (Ubuntu/Debian):
+
+   sudo apt-get install build-essential just curl \
+       libgtk-3-dev libanjuta-3-dev libgdl-3-dev libid3tag0-dev \
+       libgpod-dev libplist-dev libimobiledevice-dev \
+       libvorbis-dev libogg-dev libsqlite3-dev libxml2-dev \
+       vorbis-tools lame faad
+
+
+Step 1: Build patched libgpod
+-----------------------------
+
+The iPod Nano 5G requires a patched version of libgpod 0.8.3 that
+writes both HASH58 and HASH72 checksums and uses the correct SQLite
+schema. The patch is in libgpod-nano5g.patch.
+
+   just build-libgpod
+
+This downloads libgpod 0.8.3 from Launchpad, applies the patch, and
+builds it to /tmp/claude-1000/libgpod-0.8.3/. The patched library is
+loaded via LD_PRELOAD at runtime (no system-wide install needed).
+
+NOTE: The patched libgpod is built in /tmp and will be lost on reboot.
+Re-run `just build-libgpod` after a reboot.
+
+
+Step 2: Build gtkpod
+---------------------
+
+   just build
+
+This runs configure (with OGG/M4A/MP4 plugins enabled, FLAC disabled),
+does a clean build, and compiles the GSettings schema.
+
+
+Step 3: Set up the iPod
+------------------------
+
+Connect the iPod via USB, then:
+
+   just mount          # unmount stale mounts, fsck, mount read-write
+   just init-sysinfo   # write SysInfo and SysInfoExtended for Nano 5G
+
+Or combine both:
+
+   just setup           # remount-rw + init-sysinfo
+
+
+Step 4: Run gtkpod
+-------------------
+
+   just open
+
+This launches gtkpod with the patched libgpod via LD_PRELOAD and the
+correct GSettings schema directory.
+
+Add files via "Add Files to Selected iPod", then save (Ctrl+S) to
+write the database and copy files to the iPod. OGG and M4A files are
+automatically converted to MP3 before copying.
+
+
+Step 5: Eject
+-------------
+
+   just eject
+
+
+Other commands
+--------------
+
+   just clear-session   # fix blank window (corrupted dock layout)
+   just backup          # backup iPod databases to /tmp
+   just rebuild-db      # wipe databases, then use File > Check iPod's
+                        # files in gtkpod to recover orphaned tracks
+
 
 *----------------------------------*
 |                                  |
@@ -613,6 +706,29 @@ systems it may be necessary to remove the "-P" option. The mount point
 is added to this command line automatically. You can switch off calls
 to df by setting this environment variable to an empty string.
 
+
+
+*--------------------------------------------------*
+|                                                  |
+|  Troubleshooting                                 |
+|                                                  |
+*--------------------------------------------------*
+
+
+Blank window on startup
+-----------------------
+
+If gtkpod launches but shows a completely blank/empty window (no
+panels visible), the saved session layout has become corrupted. This
+can happen after a crash or a build reconfiguration. The dock layout
+file marks all panels as closed.
+
+To fix this, remove the cached session data and let gtkpod recreate
+it from the default profile on next launch:
+
+   rm -rf ~/.gtkpod/session
+
+Then restart gtkpod.
 
 
 *--------------------------------------------------*
