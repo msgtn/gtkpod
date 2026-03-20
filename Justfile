@@ -70,12 +70,8 @@ backup:
   cp "{{ ipod_mount }}/iPod_Control/Device/HashInfo" ./backup/ipod-backup/Device/ 2>/dev/null || true
   @echo "Backed up to ./backup/ipod-backup/"
 
-# Restore fresh iTunes-generated databases (1 song), then write SysInfo
-restore-fresh: _restore-db init-sysinfo
-  @echo "Restored fresh iTunes databases + SysInfo. Run 'just open' to add songs."
-
-# Internal: restore just the database files
-_restore-db:
+# Restore the fresh iTunes-generated databases (1 song) to test if iPod works
+restore-fresh:
   cp ./backup/ipod-fresh/iTunes/iTunesCDB "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB"
   truncate -s 0 "{{ ipod_mount }}/iPod_Control/iTunes/iTunesDB" 2>/dev/null || true
   cp ./backup/ipod-fresh/itlp/* "{{ ipod_mount }}/iPod_Control/iTunes/iTunes Library.itlp/"
@@ -83,6 +79,7 @@ _restore-db:
   rm -f "{{ ipod_mount }}/iPod_Control/iTunes/iTunesSD"
   rm -f "{{ ipod_mount }}/iPod_Control/Device/HashInfo"
   rm -f "{{ ipod_mount }}/iPod_Control/iTunes/gtkpod.prefs"
+  @echo "Restored fresh iTunes databases. Eject and check if the 1 song appears."
 
 # Wipe iPod databases so gtkpod can rebuild from orphaned files via "Check iPod's files"
 rebuild-db:
@@ -98,5 +95,4 @@ rebuild-db:
 eject:
   sync
   sudo umount {{ ipod_mount }}
-  sudo rmdir {{ ipod_mount }} 2>/dev/null || true
   @echo "iPod ejected."

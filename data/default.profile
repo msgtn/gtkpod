@@ -70,4 +70,18 @@
 		   attribute="Location"
 		   value="photo_editor:PhotoEditorPlugin"/>
   </plugin>
+  <plugin name="Ogg File Type Plugin"
+	      url="http://www.gtkpod.org/plugins/"
+		  mandatory="yes">
+		  <require group="Anjuta Plugin"
+		   attribute="Location"
+		   value="filetype_ogg:OGGFileTypePlugin"/>
+  </plugin>
+  <plugin name="M4A File Type Plugin"
+	      url="http://www.gtkpod.org/plugins/"
+		  mandatory="yes">
+		  <require group="Anjuta Plugin"
+		   attribute="Location"
+		   value="filetype_m4a:M4AFileTypePlugin"/>
+  </plugin>
 </anjuta>

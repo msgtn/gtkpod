@@ -58,6 +58,28 @@ sudo apt-get install -y \
 Note: `webkitgtk-3.0` (for the coverweb plugin) is no longer available on
 modern distros. This plugin will be disabled automatically.
 
+### File format conversion (ogg, m4a)
+
+gtkpod can add ogg and m4a files and automatically convert them to mp3 when
+syncing to the iPod. Install the runtime conversion tools:
+
+```bash
+sudo apt-get install -y vorbis-tools lame faad2
+```
+
+- `libvorbis-dev` is needed at build time for the ogg plugin
+- `vorbis-tools` provides `oggdec` (ogg decoder at runtime)
+- `lame` encodes to mp3
+- `faad2` provides `faad` (m4a/AAC decoder at runtime)
+
+The ogg and m4a plugins are enabled in `data/default.profile`. Conversion
+happens via `scripts/convert-2mp3.sh` when files are saved to the iPod. If you
+rebuild gtkpod, clear the cached session afterward:
+
+```bash
+just clear-session
+```
+
 ## Build
 
 GCC 10+ defaults to `-fno-common`, which breaks this codebase's use of globals
