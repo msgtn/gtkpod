@@ -22,7 +22,8 @@ build:
   CFLAGS="-g -O2 -fcommon" ./configure --enable-deprecations --without-flac
   make clean
   make -j$(nproc)
-  glib-compile-schemas --targetdir=/tmp/claude-1000/ src/
+  mkdir -p .schemas
+  glib-compile-schemas --targetdir=.schemas/ src/
 
 # Clear cached session (fixes blank window after rebuild)
 clear-session:
@@ -30,7 +31,9 @@ clear-session:
   @echo "Session cache cleared."
 
 open:
-  GSETTINGS_SCHEMA_DIR=/tmp/claude-1000/ LD_PRELOAD=/tmp/claude-1000/libgpod-0.8.3/src/.libs/libgpod.so.4.3.2 ./src/gtkpod
+  @test -f .schemas/gschemas.compiled || (echo "Run 'just build' first to compile schemas" && exit 1)
+  @test -f {{ libgpod_so }} || (echo "Run 'just build-libgpod' first to build patched libgpod" && exit 1)
+  GSETTINGS_SCHEMA_DIR=.schemas/ LD_PRELOAD={{ libgpod_so }} ./src/gtkpod
 
 mount:
   # Unmount all existing mounts of the iPod device
@@ -55,9 +58,9 @@ init-sysinfo:
 # setup: mount init-sysinfo
 setup: remount-rw init-sysinfo
 
-# Backup iPod databases to /tmp/claude-1000/ipod-backup/
+# Backup current iPod databases to ./backup/ipod-backup/
 backup:
-  mkdir -p ./backup/ipod-backup/iTunes /tmp/claude-1000/ipod-backup/itlp /tmp/claude-1000/ipod-backup/Device
+  mkdir -p ./backup/ipod-backup/iTunes ./backup/ipod-backup/itlp ./backup/ipod-backup/Device
   cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB" ./backup/ipod-backup/iTunes/ 2>/dev/null || true
   cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunesSD" ./backup/ipod-backup/iTunes/ 2>/dev/null || true
   cp "{{ ipod_mount }}/iPod_Control/iTunes/iTunesDB" ./backup/ipod-backup/iTunes/ 2>/dev/null || true
@@ -67,8 +70,12 @@ backup:
   cp "{{ ipod_mount }}/iPod_Control/Device/HashInfo" ./backup/ipod-backup/Device/ 2>/dev/null || true
   @echo "Backed up to ./backup/ipod-backup/"
 
-# Restore the fresh iTunes-generated databases (1 song) to test if iPod works
-restore-fresh:
+# Restore fresh iTunes-generated databases (1 song), then write SysInfo
+restore-fresh: _restore-db init-sysinfo
+  @echo "Restored fresh iTunes databases + SysInfo. Run 'just open' to add songs."
+
+# Internal: restore just the database files
+_restore-db:
   cp ./backup/ipod-fresh/iTunes/iTunesCDB "{{ ipod_mount }}/iPod_Control/iTunes/iTunesCDB"
   truncate -s 0 "{{ ipod_mount }}/iPod_Control/iTunes/iTunesDB" 2>/dev/null || true
   cp ./backup/ipod-fresh/itlp/* "{{ ipod_mount }}/iPod_Control/iTunes/iTunes Library.itlp/"
@@ -76,7 +83,6 @@ restore-fresh:
   rm -f "{{ ipod_mount }}/iPod_Control/iTunes/iTunesSD"
   rm -f "{{ ipod_mount }}/iPod_Control/Device/HashInfo"
   rm -f "{{ ipod_mount }}/iPod_Control/iTunes/gtkpod.prefs"
-  @echo "Restored fresh iTunes databases. Eject and check if the 1 song appears."
 
 # Wipe iPod databases so gtkpod can rebuild from orphaned files via "Check iPod's files"
 rebuild-db:
@@ -92,4 +98,5 @@ rebuild-db:
 eject:
   sync
   sudo umount {{ ipod_mount }}
+  sudo rmdir {{ ipod_mount }} 2>/dev/null || true
   @echo "iPod ejected."
